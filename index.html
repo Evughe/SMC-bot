@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="SMC Bot"/>
+<meta name="theme-color" content="#0a0a0f"/>
+<title>SMC Signal Bot</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;600;700;900&display=swap" rel="stylesheet"/>
+
+<style>
+  :root {
+    --bg:        #0a0a0f;
+    --bg2:       #0f0f1a;
+    --bg3:       #141420;
+    --border:    #1e1e30;
+    --accent:    #00ff88;
+    --accent2:   #ff3366;
+    --accent3:   #4488ff;
+    --gold:      #ffcc00;
+    --text:      #e8e8f0;
+    --muted:     #555570;
+    --mono:      'Share Tech Mono', monospace;
+    --sans:      'Barlow', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE TEXTURE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* ── SCANLINE EFFECT ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .app {
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 24px;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    padding: 20px 20px 0;
+    position: relative;
+  }
+
+  .header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .logo-mark {
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--accent);
+    position: relative;
+    flex-shrink: 0;
+    animation: pulse-border 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0,255,136,0.4); }
+    50% { box-shadow: 0 0 0 6px rgba(0,255,136,0); }
+  }
+
+  .logo-mark::before {
+    content: '';
+    position: absolute;
+    top: -4px; right: -4px;
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+
+  .title-block { flex: 1; padding-left: 12px; }
+
+  .title {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .title span { color: var(--accent); }
+
+  .subtitle {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-top: 3px;
+    text-transform: uppercase;
+  }
+
+  .session-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 6px 10px;
+    border: 1px solid;
+    letter-spacing: 1px;
+    flex-shrink: 0;
+  }
+
+  .session-badge.live {
+    color: var(--accent);
+    border-color: rgba(0,255,136,0.3);
+    background: rgba(0,255,136,0.05);
+  }
+
+  .session-badge.off {
+    color: var(--muted);
+    border-color: var(--border);
+  }
+
+  .session-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .session-badge.live .session-dot {
+    animation: blink 1.2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  /* ── DIVIDER ── */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border) 20%, var(--border) 80%, transparent);
+    margin: 16px 20px;
+  }
+
+  /* ── SCAN CONTROLS ── */
+  .controls {
+    padding: 0 20px;
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .btn-scan {
+    flex: 1;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s;
+  }
+
+  .btn-scan::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%);
+    transform: translateX(-100%);
+    transition: transform 0.6s;
+  }
+
+  .btn-scan:not(:disabled):hover::before { transform: translateX(100%); }
+  .btn-scan:not(:disabled):active { transform: scale(0.98); }
+  .btn-scan:disabled { background: var(--bg3); color: var(--muted); cursor: not-allowed; }
+
+  .timer-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    text-align: center;
+    min-width: 80px;
+  }
+
+  .timer-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 3px;
+  }
+
+  .timer-val {
+    font-family: var(--mono);
+    font-size: 18px;
+    color: var(--accent3);
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  /* ── PAIR TICKER BAR ── */
+  .ticker-bar {
+    padding: 0 20px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .ticker-item {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 10px 8px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .ticker-item.has-signal { border-color: var(--accent); }
+  .ticker-item.has-signal::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .ticker-item.watching { border-color: var(--gold); }
+  .ticker-item.watching::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--gold);
+  }
+
+  .ticker-name {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .ticker-score {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .ticker-score.high { color: var(--accent); }
+  .ticker-score.mid { color: var(--gold); }
+  .ticker-score.none { color: var(--muted); font-size: 11px; }
+
+  /* ── SIGNAL CARDS ── */
+  .cards {
+    padding: 0 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    animation: fadeIn 0.4s ease forwards;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card.signal-long {
+    border-color: rgba(0,255,136,0.4);
+    background: linear-gradient(135deg, rgba(0,255,136,0.04) 0%, var(--bg2) 60%);
+  }
+
+  .card.signal-short {
+    border-color: rgba(255,51,102,0.4);
+    background: linear-gradient(135deg, rgba(255,51,102,0.04) 0%, var(--bg2) 60%);
+  }
+
+  .card.watching-card {
+    border-color: rgba(255,204,0,0.3);
+    background: linear-gradient(135deg, rgba(255,204,0,0.03) 0%, var(--bg2) 60%);
+  }
+
+  .card-stripe {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+  }
+
+  .signal-long .card-stripe { background: var(--accent); }
+  .signal-short .card-stripe { background: var(--accent2); }
+  .watching-card .card-stripe { background: var(--gold); }
+  .no-setup .card-stripe { background: var(--muted); }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px 10px 18px;
+  }
+
+  .card-pair {
+    font-weight: 900;
+    font-size: 18px;
+    letter-spacing: -0.3px;
+  }
+
+  .card-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 10px;
+    letter-spacing: 2px;
+  }
+
+  .badge-long { background: var(--accent); color: #000; }
+  .badge-short { background: var(--accent2); color: #fff; }
+  .badge-watch { background: rgba(255,204,0,0.15); color: var(--gold); border: 1px solid rgba(255,204,0,0.3); }
+  .badge-none { background: var(--bg3); color: var(--muted); border: 1px solid var(--border); }
+
+  .card-body { padding: 0 16px 16px 18px; }
+
+  /* Price row */
+  .price-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .price-cell {
+    background: rgba(0,0,0,0.3);
+    padding: 10px 12px;
+  }
+
+  .price-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .price-val {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* Levels table */
+  .levels {
+    background: rgba(0,0,0,0.25);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+
+  .level-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .level-row:last-child { border-bottom: none; }
+
+  .level-label { color: var(--muted); }
+  .level-sl { color: var(--accent2); font-weight: 700; }
+  .level-tp1, .level-tp2 { color: #88ff88; }
+  .level-tp3 { color: var(--accent); font-weight: 700; }
+  .level-val { color: var(--text); }
+
+  /* Tags */
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    padding: 3px 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .tag.primary {
+    background: rgba(68,136,255,0.1);
+    border-color: rgba(68,136,255,0.3);
+    color: var(--accent3);
+  }
+
+  .tag.score-tag {
+    background: rgba(0,255,136,0.08);
+    border-color: rgba(0,255,136,0.2);
+    color: var(--accent);
+  }
+
+  /* Score bar */
+  .score-bar-wrap {
+    margin-top: 12px;
+  }
+
+  .score-bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-bottom: 5px;
+  }
+
+  .score-bar-track {
+    height: 3px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .score-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent3), var(--accent));
+    transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* No setup message */
+  .no-setup-msg {
+    padding: 20px 18px;
+    text-align: center;
+  }
+
+  .no-setup-icon {
+    font-size: 32px;
+    margin-bottom: 10px;
+    display: block;
+    opacity: 0.5;
+  }
+
+  .no-setup-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-family: var(--mono);
+  }
+
+  .no-setup-sub {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+    opacity: 0.7;
+  }
+
+  /* Watching message */
+  .watching-msg {
+    padding: 14px;
+    background: rgba(255,204,0,0.06);
+    border-top: 1px solid rgba(255,204,0,0.15);
+  }
+
+  .watching-msg p {
+    font-size: 12px;
+    color: rgba(255,204,0,0.8);
+    line-height: 1.5;
+    font-family: var(--mono);
+  }
+
+  /* ── SKELETON ── */
+  .skeleton {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 16px 18px;
+  }
+
+  .skel-line {
+    height: 12px;
+    background: linear-gradient(90deg, var(--border) 25%, var(--bg3) 50%, var(--border) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    margin-bottom: 10px;
+    border-radius: 2px;
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* ── LAST SCAN ── */
+  .last-scan {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 20px;
+    letter-spacing: 1px;
+  }
+
+  /* ── FOOTER NOTE ── */
+  .footer-note {
+    text-align: center;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 8px;
+    opacity: 0.5;
+    padding: 0 20px;
+  }
+
+  /* ── MSS WARNING ── */
+  .mss-warn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,204,0,0.07);
+    border: 1px solid rgba(255,204,0,0.2);
+    padding: 8px 10px;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--gold);
+    letter-spacing: 0.5px;
+  }
+
+  .mss-warn::before { content: '⚠'; font-size: 12px; }
+
+  /* ── CORNER DECORATION ── */
+  .card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; right: 0;
+    width: 20px; height: 20px;
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    transform: translate(1px, 1px);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-top">
+      <div class="logo-mark">◈</div>
+      <div class="title-block">
+        <div class="title">SMC <span>BOT</span></div>
+        <div class="subtitle">ICT Smart Money Scanner</div>
+      </div>
+      <div class="session-badge off" id="sessionBadge">
+        <div class="session-dot"></div>
+        <span id="sessionText">LOADING</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <button class="btn-scan" id="scanBtn" onclick="runScan()">▶ SCAN NOW</button>
+    <div class="timer-box">
+      <span class="timer-label">Next Scan</span>
+      <div class="timer-val" id="timerVal">15:00</div>
+    </div>
+  </div>
+
+  <!-- TICKER BAR -->
+  <div class="ticker-bar" id="tickerBar">
+    <div class="ticker-item"><span class="ticker-name">BTC</span><span class="ticker-score none">—</span></div>
+    <div class="ticker-item"><span class="ticker-name">ETH</span><span class="ticker-score none">—</span></div>
+    <div class="ticker-item"><span class="ticker-name">BNB</span><span class="ticker-score none">—</span></div>
+    <div class="ticker-item"><span class="ticker-name">SOL</span><span class="ticker-score none">—</span></div>
+  </div>
+
+  <!-- SIGNAL CARDS -->
+  <div class="cards" id="cards">
+    <div class="card no-setup">
+      <div class="card-stripe"></div>
+      <div class="no-setup-msg">
+        <span class="no-setup-icon">◎</span>
+        <div class="no-setup-title">Awaiting First Scan</div>
+        <div class="no-setup-sub">Tap SCAN NOW to check BTC, ETH, BNB and SOL for SMC setups.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="last-scan" id="lastScan"></div>
+  <div class="footer-note">Always confirm on chart before entering. Not financial advice.</div>
+</div>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────
+const PAIRS = ["BTC_USDT", "ETH_USDT", "BNB_USDT", "SOL_USDT"];
+const BASE  = "https://fapi.binance.com";
+const IMAP  = { Hour4: "4h", Hour1: "1h", Min15: "15m" };
+
+// ── HELPERS ───────────────────────────────────────────────────────────────
+const fmt = (n, d=2) => n == null ? "—" : Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const toBin = p => p.replace("_","");
+
+function inSession() {
+  const h = new Date().getUTCHours();
+  return (h >= 7 && h < 12) || (h >= 12 && h < 20);
+}
+
+function updateSessionBadge() {
+  const el  = document.getElementById("sessionBadge");
+  const txt = document.getElementById("sessionText");
+  if (inSession()) {
+    el.className = "session-badge live";
+    txt.textContent = "LIVE";
+  } else {
+    el.className = "session-badge off";
+    txt.textContent = "OFF SESSION";
+  }
+}
+
+// ── FETCH ─────────────────────────────────────────────────────────────────
+async function fetchCandles(symbol, interval, limit=100) {
+  try {
+    const r = await fetch(`${BASE}/fapi/v1/klines?symbol=${toBin(symbol)}&interval=${IMAP[interval]}&limit=${limit}`,
+      { signal: AbortSignal.timeout(10000) });
+    const d = await r.json();
+    if (!Array.isArray(d)) return null;
+    return d.map(row => ({ time:+row[0], open:+row[1], high:+row[2], low:+row[3], close:+row[4], volume:+row[5] }));
+  } catch { return null; }
+}
+
+async function fetchPrice(symbol) {
+  try {
+    const r = await fetch(`${BASE}/fapi/v1/ticker/price?symbol=${toBin(symbol)}`, { signal: AbortSignal.timeout(5000) });
+    const d = await r.json();
+    return parseFloat(d.price);
+  } catch { return null; }
+}
+
+// ── SMC LOGIC ─────────────────────────────────────────────────────────────
+function swingPoints(candles, lb=5) {
+  const H=[], L=[];
+  for (let i=lb; i<candles.length-lb; i++) {
+    const w = candles.slice(i-lb, i+lb+1);
+    if (candles[i].high === Math.max(...w.map(c=>c.high))) H.push([i, candles[i].high]);
+    if (candles[i].low  === Math.min(...w.map(c=>c.low)))  L.push([i, candles[i].low]);
+  }
+  return {H, L};
+}
+
+function detectSweep(candles, H, L) {
+  const last = candles[candles.length-1];
+  if (L.length) {
+    const [,rl] = L[L.length-1];
+    if (last.low < rl*0.998 && last.close > rl) return {type:"bullish_sweep", level:rl};
+  }
+  if (H.length) {
+    const [,rh] = H[H.length-1];
+    if (last.high > rh*1.002 && last.close < rh) return {type:"bearish_sweep", level:rh};
+  }
+  return null;
+}
+
+function detectMSS(candles, sweepType) {
+  const r = candles.slice(-10);
+  if (sweepType==="bullish_sweep") { const ph=r.slice(0,-1).map(c=>c.high); return r[r.length-1].close > Math.max(...ph); }
+  if (sweepType==="bearish_sweep") { const pl=r.slice(0,-1).map(c=>c.low);  return r[r.length-1].close < Math.min(...pl); }
+  return false;
+}
+
+function findFVG(candles, dir) {
+  for (let i=candles.length-1; i>=2; i--) {
+    const c0=candles[i-2], c2=candles[i];
+    if (dir==="bullish" && c2.low>c0.high && (c2.low-c0.high)/c0.high>=0.001) return [c0.high, c2.low];
+    if (dir==="bearish" && c2.high<c0.low && (c0.low-c2.high)/c0.low>=0.001) return [c2.high, c0.low];
+  }
+  return [null,null];
+}
+
+function findOB(candles, dir) {
+  for (let i=candles.length-2; i>=Math.max(0,candles.length-50); i--) {
+    const c=candles[i], cn=candles[i+1]; if (!cn) continue;
+    if (dir==="bullish" && c.close<c.open && cn.close>cn.open && (cn.close-cn.open)/cn.open>0.003) return [c.low,c.high];
+    if (dir==="bearish" && c.close>c.open && cn.close<cn.open && (cn.open-cn.close)/cn.open>0.003) return [c.low,c.high];
+  }
+  return [null,null];
+}
+
+function findBB(candles, dir) {
+  const cp=candles[candles.length-1].close, mid=Math.floor(candles.length/2), lb=Math.min(50,mid);
+  for (let i=mid-lb; i<mid; i++) {
+    const c=candles[i]; if (!c) continue;
+    if (dir==="bullish" && c.close<c.open) {
+      const lh=[...candles.slice(i+1).map(x=>x.high)];
+      if (lh.length && Math.max(...lh)>c.high && Math.abs(cp-c.high)/c.high<0.02) return [c.low,c.high];
+    }
+    if (dir==="bearish" && c.close>c.open) {
+      const ll=[...candles.slice(i+1).map(x=>x.low)];
+      if (ll.length && Math.min(...ll)<c.low && Math.abs(cp-c.low)/c.low<0.02) return [c.low,c.high];
+    }
+  }
+  return [null,null];
+}
+
+function findMB(candles, dir) {
+  const cp=candles[candles.length-1].close, sp=Math.floor(candles.length/3), lb=Math.min(50,sp);
+  for (let i=sp-lb; i<sp; i++) {
+    const c=candles[i]; if (!c) continue;
+    if (dir==="bullish" && c.close<c.open) {
+      const ll=candles.slice(i+1).map(x=>x.low), lc=candles.slice(i+1).map(x=>x.close);
+      if (ll.length && Math.min(...ll)<=c.high && lc.every(x=>x>c.low) && cp>=c.low && cp<=c.high*1.01) return [c.low,c.high];
+    }
+    if (dir==="bearish" && c.close>c.open) {
+      const lh=candles.slice(i+1).map(x=>x.high), lc=candles.slice(i+1).map(x=>x.close);
+      if (lh.length && Math.max(...lh)>=c.low && lc.every(x=>x<c.high) && cp>=c.low*0.99 && cp<=c.high) return [c.low,c.high];
+    }
+  }
+  return [null,null];
+}
+
+function getOTE(sh, sl, dir) {
+  const r=sh-sl;
+  return dir==="bullish" ? [sh-r*0.79, sh-r*0.618] : [sl+r*0.618, sl+r*0.79];
+}
+
+async function analyze(pair) {
+  const [c4h, c1h, c15m, price] = await Promise.all([
+    fetchCandles(pair,"Hour4",100), fetchCandles(pair,"Hour1",100),
+    fetchCandles(pair,"Min15",100), fetchPrice(pair)
+  ]);
+  if (!c4h||!c1h||!c15m) return {pair, status:"error", reason:"Failed to fetch data"};
+
+  const {H:H4, L:L4} = swingPoints(c4h);
+  if (!H4.length||!L4.length) return {pair, status:"no_signal", reason:"No 4H swing structure"};
+
+  const sweep = detectSweep(c1h, H4, L4);
+  if (!sweep) return {pair, status:"no_signal", reason:"No liquidity sweep on 1H"};
+
+  const dir  = sweep.type==="bullish_sweep" ? "bullish" : "bearish";
+  const mss  = detectMSS(c15m, sweep.type);
+  const [fb,ft] = findFVG(c15m, dir);
+  const [ol,oh] = findOB(c15m, dir);
+  const [bl,bh] = findBB(c15m, dir);
+  const [ml,mh] = findMB(c15m, dir);
+  const [oel,oeh] = getOTE(H4[H4.length-1][1], L4[L4.length-1][1], dir);
+  const cc = c15m[c15m.length-1].close;
+
+  let score=0, conf=[];
+  score+=15; conf.push("Liquidity Sweep");
+  if (mss) { score+=20; conf.push("MSS"); }
+  if (fb)  { score+=25; conf.push("FVG"); }
+  if (ol)  { score+=20; conf.push("Order Block"); }
+  if (bl)  { score+=20; conf.push("Breaker Block"); }
+  if (ml)  { score+=15; conf.push("Mitigation Block"); }
+  if (inSession()) { score+=10; conf.push("Live Session"); }
+  if (cc>=oel && cc<=oeh) { score+=10; conf.push("OTE Zone"); }
+
+  if (score<45) return {pair, status:"no_signal", reason:`Score too low (${score}/100)`, score};
+
+  let entry, primary;
+  if (fb)      { entry=(fb+ft)/2;   primary="FVG"; }
+  else if (bl) { entry=(bl+bh)/2;   primary="Breaker Block"; }
+  else if (ml) { entry=(ml+mh)/2;   primary="Mitigation Block"; }
+  else if (ol) { entry=(ol+oh)/2;   primary="Order Block"; }
+  else         { entry=(oel+oeh)/2; primary="OTE"; }
+
+  const sl2 = dir==="bullish" ? sweep.level*0.998 : sweep.level*1.002;
+  const risk = Math.abs(entry-sl2);
+  if (!risk) return {pair, status:"no_signal", reason:"Invalid SL calculation", score};
+
+  const tp1 = dir==="bullish" ? entry+risk*1.5 : entry-risk*1.5;
+  const tp2 = dir==="bullish" ? entry+risk*2.5 : entry-risk*2.5;
+  const tp3 = dir==="bullish" ? entry+risk*4.0 : entry-risk*4.0;
+  const rr  = +(Math.abs(tp1-entry)/risk).toFixed(2);
+
+  if (rr<1.5) return {pair, status:"no_signal", reason:`R:R too low (${rr})`, score};
+  if (rr>=2.5) { score+=10; conf.push(`High R:R (${rr}R)`); }
+
+  return {
+    pair, status:"signal", direction:dir, mss,
+    entry:+entry.toFixed(4), sl:+sl2.toFixed(4),
+    tp1:+tp1.toFixed(4), tp2:+tp2.toFixed(4), tp3:+tp3.toFixed(4),
+    rr, score, primary, confluence:conf, currentPrice:price
+  };
+}
+
+// ── UI ─────────────────────────────────────────────────────────────────────
+let countdown = 900;
+let scanning  = false;
+let lastResults = {};
+
+function updateTicker(results) {
+  const names = ["BTC","ETH","BNB","SOL"];
+  const bar = document.getElementById("tickerBar");
+  bar.innerHTML = PAIRS.map((p,i) => {
+    const r = results[p];
+    const s = r?.score;
+    const cls = r?.status==="signal" ? "has-signal" : r?.status==="watching" ? "watching" : "";
+    const scoreCls = s>=70 ? "high" : s>=45 ? "mid" : "none";
+    const scoreVal = s ? s : "—";
+    return `<div class="ticker-item ${cls}">
+      <span class="ticker-name">${names[i]}</span>
+      <span class="ticker-score ${scoreCls}">${scoreVal}</span>
+    </div>`;
+  }).join("");
+}
+
+function renderSkeleton() {
+  return PAIRS.map(p => `
+    <div class="skeleton">
+      <div class="skel-line" style="width:40%"></div>
+      <div class="skel-line" style="width:70%"></div>
+      <div class="skel-line" style="width:55%"></div>
+    </div>`).join("");
+}
+
+function renderCards(results) {
+  const valid = Object.values(results).filter(r => r?.status==="signal");
+  const best  = valid.sort((a,b) => b.score-a.score)[0];
+
+  if (!best) {
+    const scores = Object.entries(results).map(([p,r]) =>
+      `<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;padding:4px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--muted)">${p.replace("_","/")}</span>
+        <span style="color:${r?.score>=45?"var(--gold)":"var(--muted)"}">${r?.score ? r.score+" pts" : "No setup"}</span>
+      </div>`
+    ).join("");
+
+    return `<div class="card no-setup">
+      <div class="card-stripe"></div>
+      <div class="no-setup-msg">
+        <span class="no-setup-icon">◎</span>
+        <div class="no-setup-title">No Valid Setup</div>
+        <div class="no-setup-sub" style="margin-bottom:14px">No pair met the minimum criteria this scan. Check back after the next 15M candle closes.</div>
+        <div style="text-align:left">${scores}</div>
+      </div>
+    </div>`;
+  }
+
+  const isBull = best.direction==="bullish";
+  const cardCls = isBull ? "signal-long" : "signal-short";
+  const badgeCls = isBull ? "badge-long" : "badge-short";
+  const sideLabel = isBull ? "▲ LONG" : "▼ SHORT";
+
+  const conf = best.confluence.map(c =>
+    `<span class="tag ${c===best.primary?"primary":""}">${c}</span>`
+  ).join("");
+
+  const mssWarn = !best.mss
+    ? `<div class="mss-warn">Awaiting MSS — wait for 15M structure break before entering</div>`
+    : "";
+
+  const otherScores = Object.entries(results)
+    .filter(([p]) => p !== best.pair)
+    .map(([p,r]) => `<span class="tag">${p.replace("_","/")} ${r?.score||"—"}</span>`)
+    .join("");
+
+  return `<div class="card ${cardCls}" style="animation-delay:0s">
+    <div class="card-stripe"></div>
+    <div class="card-head">
+      <div class="card-pair">${best.pair.replace("_","/")}</div>
+      <span class="card-badge ${badgeCls}">${sideLabel}</span>
+    </div>
+    <div class="card-body">
+      <div class="price-row">
+        <div class="price-cell">
+          <span class="price-label">Current Price</span>
+          <span class="price-val">$${fmt(best.currentPrice)}</span>
+        </div>
+        <div class="price-cell">
+          <span class="price-label">Entry Zone</span>
+          <span class="price-val">$${fmt(best.entry)}</span>
+        </div>
+      </div>
+      <div class="levels">
+        <div class="level-row">
+          <span class="level-label level-sl">Stop Loss</span>
+          <span class="level-val level-sl">$${fmt(best.sl)}</span>
+        </div>
+        <div class="level-row">
+          <span class="level-label level-tp1">TP1 — close ⅓</span>
+          <span class="level-val">$${fmt(best.tp1)}</span>
+        </div>
+        <div class="level-row">
+          <span class="level-label level-tp2">TP2 — close ⅓</span>
+          <span class="level-val">$${fmt(best.tp2)}</span>
+        </div>
+        <div class="level-row">
+          <span class="level-label level-tp3">TP3 — close ⅓</span>
+          <span class="level-val level-tp3">$${fmt(best.tp3)}</span>
+        </div>
+      </div>
+      ${mssWarn}
+      <div class="score-bar-wrap">
+        <div class="score-bar-label">
+          <span>SETUP SCORE</span>
+          <span>${best.score}/100 · ${best.rr}R · ${best.primary}</span>
+        </div>
+        <div class="score-bar-track">
+          <div class="score-bar-fill" style="width:${best.score}%"></div>
+        </div>
+      </div>
+      <div class="tags" style="margin-top:10px">${conf}</div>
+      <div style="margin-top:10px">
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:6px">OTHER PAIRS</div>
+        <div class="tags">${otherScores}</div>
+      </div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:12px;opacity:0.6">
+        📌 Move SL to breakeven after TP1 hits
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── SCAN ──────────────────────────────────────────────────────────────────
+async function runScan() {
+  if (scanning) return;
+  scanning = true;
+
+  const btn = document.getElementById("scanBtn");
+  btn.disabled = true;
+  btn.textContent = "SCANNING…";
+
+  document.getElementById("cards").innerHTML = renderSkeleton();
+
+  let elapsed = 0;
+  const scanTimer = setInterval(() => {
+    elapsed++;
+    btn.textContent = `SCANNING… ${elapsed}s`;
+  }, 1000);
+
+  try {
+    const results = {};
+    await Promise.all(PAIRS.map(async p => { results[p] = await analyze(p); }));
+    lastResults = results;
+    updateTicker(results);
+    document.getElementById("cards").innerHTML = renderCards(results);
+    document.getElementById("lastScan").textContent =
+      `Last scan: ${new Date().toLocaleTimeString()} · ${elapsed}s`;
+    countdown = 900;
+  } catch(e) {
+    document.getElementById("cards").innerHTML =
+      `<div class="card no-setup"><div class="card-stripe"></div>
+       <div class="no-setup-msg"><div class="no-setup-title">Scan Failed</div>
+       <div class="no-setup-sub">Check your internet connection and try again.</div></div></div>`;
+  }
+
+  clearInterval(scanTimer);
+  btn.disabled = false;
+  btn.textContent = "▶ SCAN NOW";
+  scanning = false;
+}
+
+// ── TIMER ─────────────────────────────────────────────────────────────────
+setInterval(() => {
+  countdown--;
+  if (countdown <= 0) { runScan(); countdown = 900; }
+  const m = String(Math.floor(countdown/60)).padStart(2,"0");
+  const s = String(countdown%60).padStart(2,"0");
+  document.getElementById("timerVal").textContent = `${m}:${s}`;
+}, 1000);
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+updateSessionBadge();
+setInterval(updateSessionBadge, 60000);
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
+runScan();
+</script>
+</body>
+</html>
